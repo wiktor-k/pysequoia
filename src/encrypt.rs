@@ -14,6 +14,7 @@ use sequoia_openpgp::types::KeyFlags;
 
 use crate::cert::Cert;
 use crate::signer::PySigner;
+use crate::types::HashAlgorithm;
 
 type RecipientKey = (
     Option<sequoia_openpgp::types::Features>,
@@ -73,14 +74,16 @@ fn resolve_recipient_keys(recipients: &[PyRef<Cert>]) -> PyResult<Vec<RecipientK
 ///
 /// Optionally sign the message with the given `signer`.
 /// Set `armor=False` to produce binary output instead of ASCII-armored.
+/// Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
 #[pyfunction]
-#[pyo3(signature = (bytes, recipients=vec![], signer=None, passwords=vec![], *, armor=true))]
+#[pyo3(signature = (bytes, recipients=vec![], signer=None, passwords=vec![], *, armor=true, hash_algorithm=None))]
 pub fn encrypt(
     bytes: &[u8],
     recipients: Vec<PyRef<Cert>>,
     signer: Option<PySigner>,
     passwords: Vec<String>,
     armor: bool,
+    hash_algorithm: Option<HashAlgorithm>,
 ) -> PyResult<Cow<'static, [u8]>> {
     if recipients.is_empty() && passwords.is_empty() {
         return Err(anyhow::anyhow!(
@@ -112,7 +115,11 @@ pub fn encrypt(
     let mut message = encryptor.build().context("Failed to create encryptor")?;
 
     if let Some(signer) = signer {
-        message = Signer::new(message, signer)?.build()?;
+        let mut builder = Signer::new(message, signer)?;
+        if let Some(algo) = hash_algorithm {
+            builder = builder.hash_algo(algo.into())?;
+        }
+        message = builder.build()?;
     }
     let mut message = LiteralWriter::new(message)
         .build()
@@ -129,8 +136,9 @@ pub fn encrypt(
 ///
 /// Optionally sign the message with the given `signer`.
 /// Set `armor=False` to produce binary output instead of ASCII-armored.
+/// Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
 #[pyfunction]
-#[pyo3(signature = (input, output, recipients=vec![], signer=None, passwords=vec![], *, armor=true))]
+#[pyo3(signature = (input, output, recipients=vec![], signer=None, passwords=vec![], *, armor=true, hash_algorithm=None))]
 pub fn encrypt_file(
     input: PathBuf,
     output: PathBuf,
@@ -138,6 +146,7 @@ pub fn encrypt_file(
     signer: Option<PySigner>,
     passwords: Vec<String>,
     armor: bool,
+    hash_algorithm: Option<HashAlgorithm>,
 ) -> PyResult<()> {
     if recipients.is_empty() && passwords.is_empty() {
         return Err(anyhow::anyhow!(
@@ -168,7 +177,11 @@ pub fn encrypt_file(
     .context("Failed to create encryptor")?;
 
     if let Some(signer) = signer {
-        message = Signer::new(message, signer)?.build()?;
+        let mut builder = Signer::new(message, signer)?;
+        if let Some(algo) = hash_algorithm {
+            builder = builder.hash_algo(algo.into())?;
+        }
+        message = builder.build()?;
     }
     let mut message = LiteralWriter::new(message)
         .build()
