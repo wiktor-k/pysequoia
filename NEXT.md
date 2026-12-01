@@ -4,6 +4,7 @@ v0.1.37
 
 New:
   - `Tsk.generate(creation_time)` introduced for generating TSKs with arbitrary creation time [#94]
+  - `sign`, `sign_file`, `encrypt` and `encrypt_file` accept an optional `hash_algorithm` argument to choose the digest of the signature they create. Without it the default digest is used as before.
 
 Fixed:
   - Keep GnuPG keys usable for signing after adding a User ID. [#92] [#98]
