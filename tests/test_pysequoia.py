@@ -24,7 +24,7 @@ from pysequoia import (
     sign_file,
     verify,
 )
-from pysequoia.packet import PacketPile, PublicKeyAlgorithm, Tag
+from pysequoia.packet import HashAlgorithm, PacketPile, PublicKeyAlgorithm, Tag
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -73,6 +73,79 @@ class TestSign:
             mode=SignatureMode.CLEAR,
         )
         assert "PGP SIGNED MESSAGE" in str(clear)
+
+
+HASH_ALGORITHMS = [HashAlgorithm.SHA256, HashAlgorithm.SHA384, HashAlgorithm.SHA512]
+
+
+class TestSignHashAlgorithm:
+    @pytest.mark.parametrize("hash_algorithm", HASH_ALGORITHMS)
+    def test_inline(self, signing_tsk, hash_algorithm):
+        signed = sign(
+            signing_tsk.signer(),
+            b"data to be signed",
+            armor=False,
+            hash_algorithm=hash_algorithm,
+        )
+
+        signatures = [
+            p for p in PacketPile.from_bytes(signed) if p.tag == Tag.Signature
+        ]
+        assert [s.hash_algorithm for s in signatures] == [hash_algorithm]
+
+    @pytest.mark.parametrize("hash_algorithm", HASH_ALGORITHMS)
+    def test_detached(self, signing_tsk, hash_algorithm):
+        detached = sign(
+            signing_tsk.signer(),
+            b"data to be signed",
+            mode=SignatureMode.DETACHED,
+            hash_algorithm=hash_algorithm,
+        )
+
+        assert Sig.from_bytes(detached).hash_algorithm == hash_algorithm
+
+    def test_clear(self, signing_tsk):
+        clear = sign(
+            signing_tsk.signer(),
+            b"data to be signed",
+            mode=SignatureMode.CLEAR,
+            hash_algorithm=HashAlgorithm.SHA384,
+        )
+
+        assert b"Hash: SHA384" in clear
+
+    def test_default_is_unchanged(self, signing_tsk):
+        explicit = sign(signing_tsk.signer(), b"data", mode=SignatureMode.DETACHED)
+        sig = Sig.from_bytes(explicit)
+
+        assert sig.hash_algorithm in HASH_ALGORITHMS
+
+    def test_verifies(self, signing_key, signing_tsk):
+        signed = sign(
+            signing_tsk.signer(),
+            b"data to be signed",
+            hash_algorithm=HashAlgorithm.SHA384,
+        )
+
+        result = verify(bytes=signed, store=lambda key_ids: [signing_key])
+        assert result.bytes == b"data to be signed"
+
+    def test_sign_file(self, signing_tsk, tmp_path):
+        input_path = tmp_path / "input.txt"
+        input_path.write_bytes(b"data to be signed")
+        output_path = tmp_path / "output.sig"
+
+        sign_file(
+            signing_tsk.signer(),
+            str(input_path),
+            str(output_path),
+            mode=SignatureMode.DETACHED,
+            armor=False,
+            hash_algorithm=HashAlgorithm.SHA384,
+        )
+
+        sig = Sig.from_bytes(output_path.read_bytes())
+        assert sig.hash_algorithm == HashAlgorithm.SHA384
 
 
 class TestSignFile:
@@ -324,6 +397,56 @@ class TestEncryptDecrypt:
         encrypted = encrypt(passwords=["sekrit"], bytes=content.encode("utf8"))
         decrypted = decrypt(passwords=["sekrit"], bytes=encrypted)
         assert decrypted.bytes.decode("utf8") == content
+
+
+class TestEncryptHashAlgorithm:
+    @pytest.mark.parametrize("hash_algorithm", HASH_ALGORITHMS)
+    def test_encrypt_signed_with_hash_algorithm(self, hash_algorithm):
+        sender = Tsk.generate("Sender <sender@example.com>")
+        receiver = Tsk.generate("Receiver <receiver@example.com>")
+
+        encrypted = encrypt(
+            signer=sender.signer(),
+            recipients=[receiver.extract_certificate()],
+            bytes=b"Red Green Blue",
+            armor=False,
+            hash_algorithm=hash_algorithm,
+        )
+
+        decrypted = decrypt(
+            decryptor=receiver.decryptor(),
+            bytes=encrypted,
+            store=lambda key_ids: [sender.extract_certificate()],
+        )
+        assert decrypted.bytes == b"Red Green Blue"
+        assert (
+            decrypted.valid_sigs[0].certificate
+            == sender.extract_certificate().fingerprint
+        )
+
+    def test_encrypt_file_signed_with_hash_algorithm(self, tmp_path):
+        sender = Tsk.generate("Sender <sender@example.com>")
+        receiver = Tsk.generate("Receiver <receiver@example.com>")
+        input_path = tmp_path / "input.txt"
+        input_path.write_bytes(b"content to encrypt")
+        output_path = tmp_path / "output.pgp"
+
+        encrypt_file(
+            signer=sender.signer(),
+            recipients=[receiver.extract_certificate()],
+            input=str(input_path),
+            output=str(output_path),
+            armor=False,
+            hash_algorithm=HashAlgorithm.SHA384,
+        )
+
+        decrypted = decrypt(
+            decryptor=receiver.decryptor(),
+            bytes=output_path.read_bytes(),
+            store=lambda key_ids: [sender.extract_certificate()],
+        )
+        assert decrypted.bytes == b"content to encrypt"
+        assert len(decrypted.valid_sigs) == 1
 
 
 class TestEncryptDecryptFile:

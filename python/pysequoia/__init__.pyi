@@ -611,36 +611,40 @@ def decrypt_file(input: str | PathLike[str], output: str | PathLike[str], decryp
     Optionally provide a `store` callback for signature verification during decryption.
     """
 
-def encrypt(bytes: bytes, recipients: SupportsGetItem[int, Cert] = ..., signer: PySigner | None = None, passwords: SupportsGetItem[int, str] = ..., *, armor: bool = True) -> bytes:
+def encrypt(bytes: bytes, recipients: SupportsGetItem[int, Cert] = ..., signer: PySigner | None = None, passwords: SupportsGetItem[int, str] = ..., *, armor: bool = True, hash_algorithm: HashAlgorithm | None = None) -> bytes:
     """
     Encrypt data for the given recipients and/or passwords.
 
     Optionally sign the message with the given `signer`.
     Set `armor=False` to produce binary output instead of ASCII-armored.
+    Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
     """
 
-def encrypt_file(input: str | PathLike[str], output: str | PathLike[str], recipients: SupportsGetItem[int, Cert] = ..., signer: PySigner | None = None, passwords: SupportsGetItem[int, str] = ..., *, armor: bool = True) -> None:
+def encrypt_file(input: str | PathLike[str], output: str | PathLike[str], recipients: SupportsGetItem[int, Cert] = ..., signer: PySigner | None = None, passwords: SupportsGetItem[int, str] = ..., *, armor: bool = True, hash_algorithm: HashAlgorithm | None = None) -> None:
     """
     Encrypt a file for the given recipients and/or passwords, writing to an output file.
 
     Optionally sign the message with the given `signer`.
     Set `armor=False` to produce binary output instead of ASCII-armored.
+    Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
     """
 
-def sign(signer: PySigner, bytes: bytes, *, mode: SignatureMode = ..., armor: bool = True) -> bytes:
+def sign(signer: PySigner, bytes: bytes, *, mode: SignatureMode = ..., armor: bool = True, hash_algorithm: HashAlgorithm | None = None) -> bytes:
     """
     Sign data with the given signer.
 
     The `mode` controls whether the signature is inline (the default), detached, or cleartext.
     Set `armor=False` to produce binary output instead of ASCII-armored.
+    Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
     """
 
-def sign_file(signer: PySigner, input: str | PathLike[str], output: str | PathLike[str], *, mode: SignatureMode = ..., armor: bool = True) -> None:
+def sign_file(signer: PySigner, input: str | PathLike[str], output: str | PathLike[str], *, mode: SignatureMode = ..., armor: bool = True, hash_algorithm: HashAlgorithm | None = None) -> None:
     """
     Sign a file with the given signer, writing the result to an output file.
 
     The `mode` controls whether the signature is inline (the default), detached, or cleartext.
     Set `armor=False` to produce binary output instead of ASCII-armored.
+    Use `hash_algorithm` to choose the digest of the signature; by default the library picks one.
     """
 
 def verify(bytes: bytes | None = None, store: Any | None = None, file: str | PathLike[str] | None = None, signature: Sig | None = None, policy: Policy | None = None) -> Decrypted:
