@@ -8,6 +8,7 @@ New:
 Fixed:
   - Keep GnuPG keys usable for signing after adding a User ID. [#92] [#98]
   - Verify signatures when decrypting messages that are compressed inside the encryption layer, e.g. the ones produced by `gpg --sign --encrypt`. [#100]
+  - Encrypt to certificates without a Features subpacket using v3 PKESK and v1 SEIPD, instead of v6 PKESK and v2 SEIPD, which they do not state support for. [#105]
 
 Changed:
   -
@@ -19,6 +20,7 @@ Removed:
 [#94]: https://github.com/wiktor-k/pysequoia/pull/94
 [#98]: https://github.com/wiktor-k/pysequoia/pull/98
 [#100]: https://github.com/wiktor-k/pysequoia/issues/100
+[#105]: https://github.com/wiktor-k/pysequoia/issues/105
 
 ### Release checklist:
 ###  [ ] Update dependencies via `cargo upgrade --incompatible && cargo update`
