@@ -10,19 +10,29 @@ use sequoia_openpgp::cert::amalgamation::ValidAmalgamation;
 use sequoia_openpgp::serialize::stream::Recipient;
 use sequoia_openpgp::serialize::stream::{Armorer, Signer};
 use sequoia_openpgp::serialize::stream::{Encryptor, LiteralWriter, Message};
-use sequoia_openpgp::types::KeyFlags;
+use sequoia_openpgp::types::{Features, KeyFlags};
 
 use crate::cert::Cert;
 use crate::signer::PySigner;
 use crate::types::HashAlgorithm;
 
 type RecipientKey = (
-    Option<sequoia_openpgp::types::Features>,
+    Features,
     sequoia_openpgp::packet::Key<
         sequoia_openpgp::packet::key::PublicParts,
         sequoia_openpgp::packet::key::UnspecifiedRole,
     >,
 );
+
+/// The features a recipient's certificate states.
+///
+/// A certificate without a Features subpacket states none, so it gets v1
+/// SEIPD (RFC 9580, section 5.2.3.32). `Recipient::new` would read `None` as
+/// `Features::sequoia()` and pick v2 SEIPD, so `Features::empty()` is used
+/// instead, as in sequoia-openpgp's own `From` conversions for `Recipient`.
+fn recipient_features(features: Option<Features>) -> Features {
+    features.unwrap_or_else(Features::empty)
+}
 
 fn resolve_recipient_keys(recipients: &[PyRef<Cert>]) -> PyResult<Vec<RecipientKey>> {
     let mode = KeyFlags::empty()
@@ -43,7 +53,10 @@ fn resolve_recipient_keys(recipients: &[PyRef<Cert>]) -> PyResult<Vec<RecipientK
             .revoked(false)
             .key_flags(&mode)
         {
-            recipient_keys.push((key.valid_cert().features(), key.key().clone()));
+            recipient_keys.push((
+                recipient_features(key.valid_cert().features()),
+                key.key().clone(),
+            ));
             found_one = true;
         }
 
@@ -56,7 +69,10 @@ fn resolve_recipient_keys(recipients: &[PyRef<Cert>]) -> PyResult<Vec<RecipientK
                 .revoked(false)
                 .key_flags(&mode)
             {
-                recipient_keys.push((key.valid_cert().features().clone(), key.key().clone()));
+                recipient_keys.push((
+                    recipient_features(key.valid_cert().features()),
+                    key.key().clone(),
+                ));
                 found_one = true;
             }
         }
