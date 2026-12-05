@@ -6,6 +6,7 @@ use pyo3::prelude::*;
 use sequoia_openpgp::crypto::{Decryptor, Password, SessionKey};
 use sequoia_openpgp::packet::{PKESK, SKESK};
 use sequoia_openpgp::parse::{Parse, stream::*};
+use sequoia_openpgp::policy::StandardPolicy;
 use sequoia_openpgp::types::SymmetricAlgorithm;
 use sequoia_openpgp::{KeyHandle, cert};
 
@@ -22,6 +23,7 @@ pub struct PyDecryptor {
     inner: Option<Arc<Mutex<Box<dyn Decryptor + Send + Sync + 'static>>>>,
     verifier: Option<PyVerifier>,
     passwords: Vec<Password>,
+    policy: Option<StandardPolicy<'static>>,
 }
 
 impl PyDecryptor {
@@ -30,6 +32,7 @@ impl PyDecryptor {
             inner: Some(Arc::new(Mutex::new(inner))),
             verifier: None,
             passwords: Vec::new(),
+            policy: None,
         }
     }
 
@@ -39,6 +42,11 @@ impl PyDecryptor {
 
     pub fn set_passwords(&mut self, passwords: Vec<String>) {
         self.passwords = passwords.into_iter().map(Into::into).collect();
+    }
+
+    /// Policy used to bound the cost of password-based key derivation.
+    pub fn set_policy(&mut self, policy: StandardPolicy<'static>) {
+        self.policy = Some(policy);
     }
 
     pub fn valid_sigs(self) -> Vec<ValidSig> {
@@ -83,6 +91,8 @@ pub fn decrypt(
             &default_policy
         }
     };
+
+    decryptor.set_policy(policy.clone());
 
     let mut decryptor =
         DecryptorBuilder::from_bytes(bytes)?.with_policy(policy, None, decryptor)?;
@@ -130,6 +140,8 @@ pub fn decrypt_file(
         }
     };
 
+    decryptor.set_policy(policy.clone());
+
     let mut decryptor = DecryptorBuilder::from_file(&input)
         .context("Failed to open input file")?
         .with_policy(policy, None, decryptor)?;
@@ -169,9 +181,17 @@ impl DecryptionHelper for PyDecryptor {
         sym_algo: Option<SymmetricAlgorithm>,
         decrypt: &mut dyn FnMut(Option<SymmetricAlgorithm>, &SessionKey) -> bool,
     ) -> sequoia_openpgp::Result<Option<cert::Cert>> {
+        let default_policy;
+        let policy = match &self.policy {
+            Some(policy) => policy,
+            None => {
+                default_policy = crate::policy::default_policy();
+                &default_policy
+            }
+        };
         for skesk in skesks.iter() {
             for password in self.passwords.iter() {
-                if let Ok((algo, session_key)) = skesk.decrypt(password)
+                if let Ok((algo, session_key)) = skesk.decrypt_with_policy(password, policy)
                     && decrypt(algo, &session_key)
                 {
                     return Ok(None);
