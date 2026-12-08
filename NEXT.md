@@ -10,7 +10,8 @@ Fixed:
   - Verify signatures when decrypting messages that are compressed inside the encryption layer, e.g. the ones produced by `gpg --sign --encrypt`. [#100]
 
 Changed:
-  -
+  - Update `sequoia-openpgp` to 2.5, which fixes RUSTSEC-2026-0609 to RUSTSEC-2026-0615 (and pulls in `curve25519-dalek` 5.1, fixing RUSTSEC-2026-0620).
+  - Password-based decryption now applies the decryption policy to Argon2 parameters, so a message cannot make `decrypt` and `decrypt_file` spend unbounded time and memory.
 
 Removed:
   -
