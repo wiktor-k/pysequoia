@@ -330,6 +330,37 @@ class TestEncryptDecrypt:
         assert decrypted.bytes.decode("utf8") == content
         assert len(decrypted.valid_sigs) == 0
 
+    def test_encrypt_to_cert_without_features_uses_seipdv1(self):
+        # The fixture's self-signatures have no Features subpacket, so the
+        # certificate does not state v2 SEIPD support (RFC 9580, section
+        # 5.2.3.32): the message must use a v3 PKESK and v1 SEIPD.
+        receiver = Tsk.from_file(fixture_path("no-features-key.asc"))
+        content = b"to a key without a Features subpacket"
+
+        encrypted = encrypt(
+            recipients=[receiver.extract_certificate()], bytes=content, armor=False
+        )
+        packets = list(PacketPile.from_bytes(encrypted))
+        assert [(p.tag, p.body[0]) for p in packets[:2]] == [
+            (Tag.PKESK, 3),
+            (Tag.SEIP, 1),
+        ]
+
+        decrypted = decrypt(decryptor=receiver.decryptor(), bytes=encrypted)
+        assert decrypted.bytes == content
+
+    def test_encrypt_to_cert_with_seipdv2_feature_uses_seipdv2(self):
+        receiver = Tsk.generate("Receiver <receiver@example.com>")
+
+        encrypted = encrypt(
+            recipients=[receiver.extract_certificate()], bytes=b"data", armor=False
+        )
+        packets = list(PacketPile.from_bytes(encrypted))
+        assert [(p.tag, p.body[0]) for p in packets[:2]] == [
+            (Tag.PKESK, 6),
+            (Tag.SEIP, 2),
+        ]
+
     def test_encrypt_decrypt_with_signature(self):
         sender = Tsk.generate("Sender <sender@example.com>")
         receiver = Tsk.generate("Receiver <receiver@example.com>")
