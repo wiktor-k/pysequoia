@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pysequoia"
-version = "0.1.36"
+version = "0.1.37"
 requires-python = ">=3.7"
 readme = "README.md"
 classifiers = [
