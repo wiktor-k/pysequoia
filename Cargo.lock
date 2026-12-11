@@ -1737,7 +1737,7 @@ dependencies = [
 
 [[package]]
 name = "pysequoia"
-version = "0.1.36"
+version = "0.1.37"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2678,7 +2678,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.36"
+version = "0.1.37"
 dependencies = [
  "clap",
  "pyo3-introspection",
